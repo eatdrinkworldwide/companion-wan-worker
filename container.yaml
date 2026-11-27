@@ -1,0 +1,42 @@
+configVersion: 2
+port: 8080
+probes:
+  readiness: /ready
+  liveness: /health
+timeouts:
+  # One 720p 5 s clip with LoRAs is a few minutes on an H100; 900 is the platform maximum.
+  requestSeconds: 900
+  # First start loads the cached weights into GPU memory. Warm-up is off on Runpod.
+  startupSeconds: 2400
+endpoints:
+  - path: generate
+    default: true
+    input:
+      type: object
+      additionalProperties: false
+      required: [image, prompt]
+      properties:
+        image: { type: string, description: "First frame: https URL, data URI or base64" }
+        prompt: { type: string, maxLength: 3000 }
+        negative_prompt: { type: string, maxLength: 3000 }
+        width: { type: integer, minimum: 256, maximum: 1280, multipleOf: 16 }
+        height: { type: integer, minimum: 256, maximum: 1280, multipleOf: 16 }
+        frames: { type: integer, minimum: 17, maximum: 161, description: "4n+1; 81 = 5 s at 16 fps" }
+        fps: { type: integer, minimum: 8, maximum: 30 }
+        steps: { type: integer, minimum: 2, maximum: 50 }
+        cfg: { type: number, minimum: 1, maximum: 10 }
+        shift: { type: number, minimum: 1, maximum: 20 }
+        seed: { type: integer, minimum: 0, maximum: 9007199254740991 }
+        speed_lora: { type: boolean, description: "lightx2v 4-step LoRA (default true)" }
+        speed_lora_set: { type: string, enum: [v1, distill], description: "v1 is the original 4-step pair; distill is the newer lightx2v pair" }
+        loras:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              url: { type: string, description: "One file applied to both experts" }
+              high_url: { type: string }
+              low_url: { type: string }
+              strength: { type: number, minimum: -2, maximum: 3 }
